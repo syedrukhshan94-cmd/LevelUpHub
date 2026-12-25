@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Level Up Gaming Café — Control Hub</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    h1 { font-size: 24px; }
+    .badge { padding: 6px 14px; border-radius: 999px; font-size: 13px; background: #1e293b; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 18px; border: 1px solid #334155; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .station-name { font-size: 20px; font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; background: #ef4444; }
+    .dot.online { background: #22c55e; }
+    .btns { display: flex; gap: 8px; }
+    button { flex: 1; padding: 10px 8px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; color: #fff; }
+    .btn-warn { background: #d97706; }
+    .btn-lock { background: #dc2626; }
+    .btn-unlock { background: #16a34a; }
+    button:hover { opacity: 0.9; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Level Up Gaming Café</h1>
+    <div id="hub-status" class="badge">Connecting to Hub...</div>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+  <script>
+    const STATIONS = [
+      "PC-01", "PC-02", "PC-03", "PC-04", "PC-05",
+      "PS5-01", "PS5-02", "PS5-03", "XBOX-01"
+    ];
+
+    const onlineSet = new Set();
+    const grid = document.getElementById("grid");
+    const statusBadge = document.getElementById("hub-status");
+
+    function render() {
+      grid.innerHTML = STATIONS.map(id => {
+        const isOnline = onlineSet.has(id);
+        return `
+          <div class="card">
+            <div class="card-top">
+              <span class="station-name">${id}</span>
+              <span><span class="dot ${isOnline ? 'online' : ''}"></span>${isOnline ? 'Online' : 'Offline'}</span>
+            </div>
+            <div class="btns">
+              <button class="btn-warn" onclick="sendCmd('${id}', 'WARN', '5 minutes remaining!')">5m Warn</button>
+              <button class="btn-lock" onclick="sendCmd('${id}', 'LOCK')">Lock</button>
+              <button class="btn-unlock" onclick="sendCmd('${id}', 'UNLOCK')">Unlock</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    let ws;
+    function connect() {
+      ws = new WebSocket(`ws://${location.host}`);
+      ws.onopen = () => {
+        statusBadge.textContent = "Hub Connected";
+        ws.send(JSON.stringify({ type: "register_dashboard" }));
+      };
+      ws.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.type === "status_snapshot") {
+          onlineSet.clear();
+          data.online.forEach(id => onlineSet.add(id));
+          render();
+        } else if (data.type === "station_online") {
+          onlineSet.add(data.pcId);
+          render();
+        } else if (data.type === "station_offline") {
+          onlineSet.delete(data.pcId);
+          render();
+        }
+      };
+      ws.onclose = () => {
+        statusBadge.textContent = "Reconnecting...";
+        setTimeout(connect, 2000);
+      };
+    }
+
+    function sendCmd(target, command, message) {
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ target, command, message }));
+      }
+    }
+
+    render();
+    connect();
+  </script>
+</body>
+</html>
