@@ -1,0 +1,20 @@
+{
+  "name": "levelup-hub",
+  "version": "1.0.0",
+  "main": "server.js",
+  "bin": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "pkg": {
+    "assets": [
+      "level_up_gaming_cafe_dashboard.html"
+    ],
+    "targets": [
+      "node18-win-x64"
+    ]
+  }
+}
